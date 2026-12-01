@@ -1,3 +1,40 @@
 # DeepSeek Harness SSE 工作台
 
-使用 DeepSeek Harness Python SDK、FastAPI 和 Vue 3 搭建智能体工作台。
+一个单人旅行预算智能体。点击杭州或成都示例即可运行。Vue 3 左侧显示任务和答复，右侧实时显示工具名称、调用参数及返回结果。
+
+![本地实机截图，杭州示例完成后可见两次工具调用与预算答复](docs/screenshot.png)
+
+截图来自本地运行的应用。演示端点提供可复现的模型响应，实际工具执行由 DeepSeek Harness SDK 运行时完成。
+
+## 启动
+
+准备 Python 3.10+、Node.js 20+ 和 Git。使用 SDK [支持的平台](https://deepseek-harness.github.io/deepseek-harness/en/guide/python-sdk)。
+
+在项目根目录启动后端。建议先创建并激活 Python 虚拟环境。
+
+```sh
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+在另一个终端启动前端。
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+浏览器打开 [http://localhost:5173](http://localhost:5173)。在 `frontend/` 执行 `npm run build` 可以生成静态产物。
+
+## 模型与工具
+
+- 设置后端环境变量 `DEEPSEEK_API_KEY` 后使用 DeepSeek 模型，默认 `deepseek-v4-flash`。可用 `DEEPSEEK_MODEL` 指定模型，或用 `DEEPSEEK_BASE_URL` 指定 Messages API 基础地址，例如 `https://api.deepseek.com/anthropic/v1`。
+- 未设置密钥时，应用启动一个仅监听本机的演示端点。它支持诸如「杭州 2 天 1 夜，预算 800 元」或「成都 3 天 2 夜，预算 1200 元」的输入。
+- `lookup_destination` 查询杭州、成都的离线参考费用，`calculate_budget` 计算预计支出和余额。数据仅供演示，市外往返交通另计。
+
+## SSE 链路
+
+FastAPI 的 `POST /api/agent/stream` 接收 JSON `{"prompt":"…"}`。每次请求创建独立的 Harness 会话。后端把 SDK 通知转成 `run_start`、`tool_call`、`tool_result`、`answer`、`run_done` 或 `run_error`。工具结果按调用 ID 关联，模型文本在 SDK 提交 assistant 消息后发送。停止按钮会断开 SSE 连接并触发后端清理该请求的运行时。
+
+本项目使用官方 [DeepSeek Harness Python SDK](https://github.com/deepseek-ai/deepseek-harness/tree/master/python/sdk)，自定义 profile patch 仅向模型开放两个旅行工具。
