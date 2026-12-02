@@ -2,7 +2,7 @@
 
 本项目基于 [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) 的原版仓库，根目录沿用原版 React 项目结构。原版 Dashboard 和示例页面可以从侧栏打开。新增的「智能体工作台」接入旅行预算智能体，展示运行状态、模型答复、工具调用参数、返回值和 SSE 事件计数。[上游版本 `0b401ca`](https://github.com/satnaing/shadcn-admin/tree/0b401cae16ef309cf79a1fe1638f46c4778f06fa) · [MIT 许可](LICENSE)
 
-![Chrome 实机截图，杭州示例完成后的智能体答复与工具轨迹](docs/screenshot.png)
+![成都示例实机截图，展示智能体答复与工具轨迹](docs/screenshot.png)
 
 ## 本地启动
 
