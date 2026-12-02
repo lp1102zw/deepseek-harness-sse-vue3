@@ -60,7 +60,9 @@ def forward(notification: Notification, emit: Emit) -> None:
             emit("answer", {"text": text})
 
 
-def runtime_for(work: Path, model: str, api_key: str, base_url: str | None) -> DeepSeekHarness:
+def runtime_for(
+    work: Path, model: str, api_key: str, base_url: str | None, *, native_cache: Path,
+) -> DeepSeekHarness:
     workspace = work / "workspace"
     workspace.mkdir()
     patch = work / "travel.patch.yml"
@@ -77,7 +79,7 @@ def runtime_for(work: Path, model: str, api_key: str, base_url: str | None) -> D
         max_tokens=2048,
         initialize_timeout_seconds=30,
         request_timeout_seconds=20,
-        env={"DSH_SYSTEM_PROMPT": PERSONA, "PKG_NATIVE_CACHE_PATH": str(work / "runtime-cache")},
+        env={"DSH_SYSTEM_PROMPT": PERSONA, "PKG_NATIVE_CACHE_PATH": str(native_cache)},
     )
 
 

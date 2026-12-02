@@ -6,6 +6,7 @@ import shutil
 import uuid
 from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
+from tempfile import gettempdir
 from threading import Event, Lock
 
 from fastapi import FastAPI, HTTPException, Request
@@ -63,6 +64,9 @@ async def stream_agent(body: RunRequest, request: Request):
         await state.slots.acquire()
         session_id = uuid.uuid4().hex
         work = state.runs / session_id
+        # The packaged runtime appends nested addon paths to this directory.
+        # Keeping it under the OS temp root avoids Windows path length limits.
+        native_cache = Path(gettempdir()).resolve() / f"dsh-{session_id}"
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[tuple[str, dict]] = asyncio.Queue()
         cancelled = Event()
@@ -80,7 +84,10 @@ async def stream_agent(body: RunRequest, request: Request):
                     if cancelled.is_set():
                         return
                     work.mkdir()
-                    harness = runtime_for(work, state.model, state.key, state.base_url)
+                    native_cache.mkdir()
+                    harness = runtime_for(
+                        work, state.model, state.key, state.base_url, native_cache=native_cache,
+                    )
                     harness.start()
                 if not cancelled.is_set():
                     run_agent(harness, session_id, body.prompt, emit)
@@ -103,8 +110,9 @@ async def stream_agent(body: RunRequest, request: Request):
                 await producer
             finally:
                 try:
-                    if work.exists():
-                        await asyncio.to_thread(shutil.rmtree, work)
+                    for folder in (work, native_cache):
+                        if folder.exists():
+                            await asyncio.to_thread(shutil.rmtree, folder)
                 finally:
                     state.slots.release()
 
