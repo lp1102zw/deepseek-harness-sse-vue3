@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { HarnessWorkbench } from '@/features/harness'
+import { Dashboard } from '@/features/dashboard'
 
 export const Route = createFileRoute('/_authenticated/')({
-  component: HarnessWorkbench,
+  component: Dashboard,
 })

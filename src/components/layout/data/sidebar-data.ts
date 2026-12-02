@@ -1,6 +1,7 @@
 import {
   Construction,
   LayoutDashboard,
+  Bot,
   Monitor,
   Bug,
   ListTodo,
@@ -55,6 +56,11 @@ export const sidebarData: SidebarData = {
           title: 'Dashboard',
           url: '/',
           icon: LayoutDashboard,
+        },
+        {
+          title: '智能体工作台',
+          url: '/harness',
+          icon: Bot,
         },
         {
           title: 'Tasks',

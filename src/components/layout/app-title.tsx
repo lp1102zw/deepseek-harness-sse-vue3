@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Bot, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   SidebarMenu,
@@ -23,17 +23,10 @@ export function AppTitle() {
             <Link
               to='/'
               onClick={() => setOpenMobile(false)}
-              className='flex flex-1 items-center gap-2 text-start text-sm leading-tight'
+              className='grid flex-1 text-start text-sm leading-tight'
             >
-              <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground'>
-                <Bot className='size-4' aria-hidden='true' />
-              </span>
-              <span className='grid min-w-0 group-data-[collapsible=icon]:hidden'>
-                <span className='truncate font-bold'>DeepSeek Harness</span>
-                <span className='truncate text-xs text-muted-foreground'>
-                  旅行预算助手
-                </span>
-              </span>
+              <span className='truncate font-bold'>Shadcn-Admin</span>
+              <span className='truncate text-xs'>Vite + ShadcnUI</span>
             </Link>
             <ToggleSidebar />
           </div>
@@ -56,10 +49,7 @@ function ToggleSidebar({
       data-slot='sidebar-trigger'
       variant='ghost'
       size='icon'
-      className={cn(
-        'aspect-square size-8 group-data-[collapsible=icon]:hidden max-md:scale-125',
-        className
-      )}
+      className={cn('aspect-square size-8 max-md:scale-125', className)}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
@@ -68,7 +58,7 @@ function ToggleSidebar({
     >
       <X className='md:hidden' />
       <Menu className='max-md:hidden' />
-      <span className='sr-only'>切换侧栏</span>
+      <span className='sr-only'>Toggle Sidebar</span>
     </Button>
   )
 }
