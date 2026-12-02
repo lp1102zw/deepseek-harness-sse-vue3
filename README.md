@@ -1,8 +1,10 @@
 # DeepSeek Harness SSE 工作台
 
-一个单人旅行预算智能体。点击杭州或成都示例即可运行。Vue 3 左侧显示任务和答复，右侧实时显示工具名称、调用参数及返回结果。
+一个单人旅行预算智能体。点击杭州或成都示例即可运行。工作台展示运行状态、任务答复与实时工具轨迹，支持浅色和深色主题。
 
-![本地实机截图，杭州示例完成后可见两次工具调用与预算答复](docs/screenshot.png)
+前端采用 Vue 3、[shadcn-vue](https://www.shadcn-vue.com/) 和 Tailwind CSS，管理后台布局参考 [shadcn-admin](https://github.com/satnaing/shadcn-admin)。
+
+![工作台本地实机截图，杭州示例完成后可见运行状态、两次工具调用与预算答复](docs/screenshot.png)
 
 截图来自本地运行的应用。演示端点提供可复现的模型响应，实际工具执行由 DeepSeek Harness SDK 运行时完成。
 

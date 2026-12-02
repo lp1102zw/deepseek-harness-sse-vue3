@@ -1,7 +1,14 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import {
+  ArrowUp, ArrowUpRight, Bot, ChevronRight, CircleCheck, CircleDot,
+  LayoutDashboard, ListTree, MapPin, Moon, Radio, Sparkles, Square, Sun, Terminal,
+} from '@lucide/vue'
+import Badge from './components/ui/Badge.vue'
+import Button from './components/ui/Button.vue'
+import Card from './components/ui/Card.vue'
 import { streamRun } from './stream.js'
-import './style.css'
+import './dashboard.css'
 
 const examples = [
   { label: '杭州 · 2 天 1 夜', prompt: '帮我规划杭州 2 天 1 夜的旅行，预算 800 元，查一下当地参考费用并计算剩余预算。' },
@@ -32,7 +39,19 @@ const eventCount = ref(0)
 const sessionId = ref('')
 const elapsed = ref('')
 const running = ref(false)
+const savedTheme = localStorage.getItem('harness-theme')
+const dark = ref(savedTheme ? savedTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)
+const completedTools = computed(() => tools.value.filter((tool) => tool.status === 'complete').length)
 let controller
+
+watch(dark, (value) => {
+  document.documentElement.classList.toggle('dark', value)
+}, { immediate: true })
+
+function toggleTheme() {
+  dark.value = !dark.value
+  localStorage.setItem('harness-theme', dark.value ? 'dark' : 'light')
+}
 
 async function connect() {
   try {
@@ -53,13 +72,14 @@ function receive(event, data) {
       sessionId.value = data.session_id
       break
     case 'tool_call':
-      tools.value.push({ ...data, status: 'running', result: '' })
+      tools.value.push({ ...data, status: 'running', result: '', rows: [] })
       break
     case 'tool_result': {
       const tool = tools.value.find((entry) => entry.id === data.id)
       if (tool) {
         tool.status = data.is_error ? 'failed' : 'complete'
         tool.result = data.output
+        tool.rows = outputRows(data.output)
       }
       break
     }
@@ -139,118 +159,162 @@ function outputRows(text) {
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="top-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">✳</span>
-        <span>DeepSeek Harness</span>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#workspace">
+        <span class="brand-mark"><Sparkles :size="18" aria-hidden="true" /></span>
+        <span><strong>DeepSeek Harness</strong><small>旅行预算助手</small></span>
+      </a>
+      <nav class="navigation" aria-label="工作区导航">
+        <a class="nav-primary" href="#workspace"><LayoutDashboard :size="17" aria-hidden="true" />工作台</a>
+        <a href="#tool-activity"><ListTree :size="17" aria-hidden="true" />工具轨迹</a>
+      </nav>
+      <div class="service-indicator" :data-connected="!!config" role="status">
+        <span></span>{{ config ? '服务已连接' : '服务未连接' }}
       </div>
-      <div class="connection" :class="{ disconnected: !config }">
-        <span class="dot"></span>{{ config ? '服务已连接' : '服务未连接' }}
-      </div>
-    </div>
-  </header>
+    </aside>
 
-  <main class="workspace">
-    <section class="intro">
-      <div>
-        <h1>智能体工作台<span>.</span></h1>
-        <p>规划一趟旅行，实时查看智能体如何查费用、算预算并生成答复。</p>
-      </div>
-      <div v-if="config" class="mode">
-        <span class="dot"></span>{{ config.mode === 'demo' ? '本地演示端点' : config.model }}
-      </div>
-    </section>
-
-    <div class="panels">
-      <section class="panel conversation" aria-labelledby="conversation-title">
-        <header class="panel-head">
-          <h2 id="conversation-title"><span aria-hidden="true">↗</span> 任务对话</h2>
-          <div class="status" :class="state"><span class="dot"></span>{{ statusLabels[state] }}</div>
-        </header>
-
-        <div class="conversation-body">
-          <div v-if="!sentPrompt" class="empty">
-            <span class="empty-mark" aria-hidden="true">✳</span>
-            <h3>想去哪儿旅行？</h3>
-            <p>输入目的地、出行天数和预算，或试用下方示例。</p>
-          </div>
-          <template v-else>
-            <div class="user-entry">
-              <span class="message-label">你的任务</span>
-              <p>{{ sentPrompt }}</p>
-            </div>
-            <div class="assistant-entry">
-              <span class="assistant-mark" aria-hidden="true">✳</span>
-              <div class="reply">
-                <span class="message-label">智能体答复</span>
-                <div v-if="answer" class="answer" aria-live="polite">{{ answer }}</div>
-                <p v-else-if="running" class="waiting">正在处理任务<span aria-hidden="true">…</span></p>
-                <p v-else-if="state === 'stopped'" class="waiting">已停止接收事件。</p>
-              </div>
-            </div>
-          </template>
-          <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <div class="app-content">
+      <header class="topbar">
+        <div class="breadcrumb"><span>工作区</span><ChevronRight :size="14" aria-hidden="true" /><strong>旅行预算</strong></div>
+        <div class="top-controls">
+          <Badge v-if="config" variant="outline" class="mode">
+            <Radio :size="14" aria-hidden="true" />{{ config.mode === 'demo' ? '本地演示' : config.model }}
+          </Badge>
+          <Button
+            type="button" variant="outline" size="icon" class="theme-button"
+            :aria-label="dark ? '切换到浅色主题' : '切换到深色主题'" @click="toggleTheme"
+          >
+            <Sun v-if="dark" aria-hidden="true" /><Moon v-else aria-hidden="true" />
+          </Button>
         </div>
+      </header>
 
-        <div class="composer">
-          <div class="examples">
-            <span>试试</span>
-            <button v-for="example in examples" :key="example.label" type="button" :disabled="running" @click="run(example.prompt)">
-              {{ example.label }} <span aria-hidden="true">↗</span>
-            </button>
+      <main id="workspace" class="workspace">
+        <section class="hero" aria-labelledby="workspace-title">
+          <div>
+            <h1 id="workspace-title">智能体工作台</h1>
+            <p>规划单人旅行，实时查看智能体如何查费用、算预算并生成答复。</p>
           </div>
-          <form class="prompt-form" @submit.prevent="run()">
-            <label class="sr-only" for="prompt">旅行任务</label>
-            <textarea id="prompt" v-model="prompt" placeholder="输入你的旅行计划…" rows="2" maxlength="2000" :disabled="running" @keydown.enter.exact="submitOnEnter"></textarea>
-            <button v-if="running" type="button" class="submit" @click="stop">停止 <span aria-hidden="true">■</span></button>
-            <button v-else type="submit" class="submit" :disabled="!prompt.trim()">运行 <span aria-hidden="true">↑</span></button>
-          </form>
-        </div>
-      </section>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-orbit"><div class="hero-orbit-inner"></div></div>
+            <div class="hero-symbol"><Bot :size="35" :stroke-width="1.45" /></div>
+          </div>
+        </section>
 
-      <aside class="panel activity" aria-labelledby="activity-title">
-        <header class="panel-head">
-          <h2 id="activity-title"><span aria-hidden="true">≋</span> 工具轨迹</h2>
-          <span class="event-count">{{ eventCount }} 条 SSE 事件</span>
-        </header>
-        <div class="activity-body" aria-live="polite">
-          <div v-if="!tools.length" class="empty-tools">
-            <p>{{ running ? '等待智能体调用工具…' : '工具调用及返回结果将在此显示。' }}</p>
-          </div>
-          <ol v-else class="timeline">
-            <li v-for="tool in tools" :key="tool.id" class="tool">
-              <span class="timeline-dot" aria-hidden="true"></span>
-              <article class="tool-card">
-                <div class="tool-heading">
-                  <div>
-                    <h3>{{ toolLabels[tool.name] || tool.name }}</h3>
-                    <code>{{ tool.name }}</code>
+        <section class="overview" aria-label="本次运行概况">
+          <Card class="metric">
+            <div class="metric-label">运行状态 <CircleDot :size="17" aria-hidden="true" /></div>
+            <p class="metric-value run-state" :data-state="state" role="status">{{ statusLabels[state] }}</p>
+            <p class="metric-note">{{ sessionId ? '会话 ' + sessionId.slice(0, 8) : '等待新会话' }}</p>
+          </Card>
+          <Card class="metric">
+            <div class="metric-label">工具调用 <Terminal :size="17" aria-hidden="true" /></div>
+            <p class="metric-value">{{ tools.length }}</p>
+            <p class="metric-note">{{ completedTools }} 次成功返回</p>
+          </Card>
+          <Card class="metric">
+            <div class="metric-label">SSE 事件 <Radio :size="17" aria-hidden="true" /></div>
+            <p class="metric-value">{{ eventCount }}</p>
+            <p class="metric-note">{{ elapsed ? '耗时 ' + elapsed : '等待事件' }}</p>
+          </Card>
+        </section>
+
+        <div class="panels">
+          <section aria-labelledby="conversation-title">
+            <Card class="panel conversation">
+              <header class="panel-head">
+                <h2 id="conversation-title"><Bot :size="18" aria-hidden="true" />任务对话</h2>
+              </header>
+              <div class="conversation-body">
+                <div v-if="!sentPrompt" class="empty">
+                  <span class="empty-mark"><MapPin :size="24" aria-hidden="true" /></span>
+                  <h3>想去哪儿旅行？</h3>
+                  <p>输入目的地、出行天数和预算，或试用下方示例。</p>
+                </div>
+                <template v-else>
+                  <div class="user-entry">
+                    <span class="message-label">你的任务</span>
+                    <p>{{ sentPrompt }}</p>
                   </div>
-                  <span class="tool-status" :class="tool.status">{{ statusLabels[tool.status] }}</span>
-                </div>
-                <div class="tool-arguments">
-                  <span>参数</span>
-                  <code>{{ displayValue(tool.arguments) }}</code>
-                </div>
-                <div v-if="tool.status === 'complete' || tool.status === 'failed'" class="tool-result">
-                  <span>返回结果</span>
-                  <dl v-if="outputRows(tool.result).length">
-                    <div v-for="[key, value] in outputRows(tool.result)" :key="key">
-                      <dt>{{ key }}</dt><dd>{{ displayValue(value) }}</dd>
+                  <div class="assistant-entry">
+                    <span class="assistant-mark"><Sparkles :size="17" aria-hidden="true" /></span>
+                    <div class="reply">
+                      <span class="message-label">智能体答复</span>
+                      <div v-if="answer" class="answer" aria-live="polite">{{ answer }}</div>
+                      <p v-else-if="running" class="waiting">正在处理任务…</p>
+                      <p v-else-if="state === 'stopped'" class="waiting">已停止接收事件。</p>
                     </div>
-                  </dl>
-                  <p v-else>{{ tool.result || '无输出' }}</p>
+                  </div>
+                </template>
+                <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+              </div>
+
+              <div class="composer">
+                <div class="examples">
+                  <span>示例任务</span>
+                  <Button
+                    v-for="example in examples" :key="example.label" type="button"
+                    variant="outline" size="sm" :disabled="running" @click="run(example.prompt)"
+                  >
+                    {{ example.label }} <ArrowUpRight aria-hidden="true" />
+                  </Button>
                 </div>
-              </article>
-            </li>
-          </ol>
+                <form class="prompt-form" @submit.prevent="run()">
+                  <label class="sr-only" for="prompt">旅行任务</label>
+                  <textarea id="prompt" v-model="prompt" placeholder="输入你的旅行计划…" rows="2" maxlength="2000" :disabled="running" @keydown.enter.exact="submitOnEnter"></textarea>
+                  <Button v-if="running" type="button" variant="outline" @click="stop"><Square aria-hidden="true" />停止</Button>
+                  <Button v-else type="submit" :disabled="!prompt.trim()">运行 <ArrowUp aria-hidden="true" /></Button>
+                </form>
+              </div>
+            </Card>
+          </section>
+
+          <aside id="tool-activity" aria-labelledby="activity-title">
+            <Card class="panel activity">
+              <header class="panel-head">
+                <h2 id="activity-title"><ListTree :size="18" aria-hidden="true" />工具轨迹</h2>
+              </header>
+              <div class="activity-body" aria-live="polite">
+                <div v-if="!tools.length" class="empty-tools">
+                  <Terminal :size="19" aria-hidden="true" />
+                  <p>{{ running ? '等待智能体调用工具…' : '工具调用及返回结果将在此显示。' }}</p>
+                </div>
+                <ol v-else class="timeline">
+                  <li v-for="tool in tools" :key="tool.id" class="tool">
+                    <span class="timeline-mark">
+                      <CircleCheck v-if="tool.status === 'complete'" :size="15" aria-hidden="true" />
+                      <CircleDot v-else :size="15" aria-hidden="true" />
+                    </span>
+                    <article class="tool-card">
+                      <div class="tool-heading">
+                        <div>
+                          <h3>{{ toolLabels[tool.name] || tool.name }}</h3>
+                          <code>{{ tool.name }}</code>
+                        </div>
+                        <Badge variant="outline" class="tool-status" :data-state="tool.status">{{ statusLabels[tool.status] }}</Badge>
+                      </div>
+                      <div class="tool-arguments">
+                        <span>参数</span>
+                        <code>{{ displayValue(tool.arguments) }}</code>
+                      </div>
+                      <div v-if="tool.status === 'complete' || tool.status === 'failed'" class="tool-result">
+                        <span>返回结果</span>
+                        <dl v-if="tool.rows.length">
+                          <div v-for="[key, value] in tool.rows" :key="key">
+                            <dt>{{ key }}</dt><dd>{{ displayValue(value) }}</dd>
+                          </div>
+                        </dl>
+                        <p v-else>{{ tool.result || '无输出' }}</p>
+                      </div>
+                    </article>
+                  </li>
+                </ol>
+              </div>
+            </Card>
+          </aside>
         </div>
-        <footer class="activity-foot">
-          <span>{{ sessionId ? '会话 ' + sessionId.slice(0, 8) : '等待会话' }}</span>
-          <span v-if="elapsed">耗时 {{ elapsed }}</span>
-        </footer>
-      </aside>
+      </main>
     </div>
-  </main>
+  </div>
 </template>
